@@ -15,11 +15,11 @@ func main() {
 	
 	mux.Handle("/app/", cfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
 
-	mux.HandleFunc("/healthz", readyHandler)
+	mux.HandleFunc("GET /healthz", readyHandler)
 
-	mux.HandleFunc("/metrics", cfg.metricsHandler)
+	mux.HandleFunc("GET /metrics", cfg.metricsHandler)
 
-	mux.HandleFunc("/reset", cfg.resetHandler)
+	mux.HandleFunc("POST /reset", cfg.resetHandler)
 
 	s := http.Server{
 		Addr: ":8080",
