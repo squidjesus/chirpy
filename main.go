@@ -17,6 +17,7 @@ func main() {
 	// Load the database
 	godotenv.Load()
 	dbURL := os.Getenv("DB_URL")
+	platform := os.Getenv("PLATFORM")
 	db, err := sql.Open("postgres", dbURL)
 	if err != nil {
 		fmt.Println(err)
@@ -25,6 +26,7 @@ func main() {
 	// Create the apiconfig 
 	cfg := apiConfig{}
 	cfg.dbQueries = database.New(db)
+	cfg.platform = platform
 
 	// Create http servemux and register handlers
 	mux := http.NewServeMux()
@@ -33,6 +35,10 @@ func main() {
 	mux.HandleFunc("GET /admin/metrics", cfg.metricsHandler)
 	mux.HandleFunc("POST /admin/reset", cfg.resetHandler)
 	mux.HandleFunc("POST /api/validate_chirp", validateChirpHandler)
+	mux.HandleFunc("POST /api/users", cfg.createUserHandler)
+	mux.HandleFunc("POST /api/chirps", cfg.postChirpHandler)
+	mux.HandleFunc("GET /api/chirps", cfg.getAllChirpHandler)
+	mux.HandleFunc("GET /api/chirps/{ChirpID}", cfg.getChirpHandler)
 
 	s := http.Server{
 		Addr: ":8080",
@@ -46,6 +52,7 @@ func main() {
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQueries *database.Queries
+	platform string
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {

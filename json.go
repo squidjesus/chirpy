@@ -16,7 +16,7 @@ func respWithError(w http.ResponseWriter, code int, msg string) {
 	dat, err := json.Marshal(errBody)
 	if err != nil {
 		log.Printf("Error marshalling json: %s", err)
-		w.WriteHeader(500)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -29,7 +29,7 @@ func respWithJson(w http.ResponseWriter, code int, payload interface{}) {
 	dat, err := json.Marshal(payload)
 	if err != nil {
 		log.Printf("Error marshalling json: %s", err)
-		w.WriteHeader(500)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
