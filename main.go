@@ -1,26 +1,37 @@
 package main
 
+import _ "github.com/lib/pq"
+
 import (
 	"log"
 	"net/http"
 	"fmt"
 	"sync/atomic"
+	"os"
+	"database/sql"
+	"github.com/squidjesus/chirpy/internal/database"
+	"github.com/joho/godotenv"
 )
 
-
 func main() {
+	// Load the database
+	godotenv.Load()
+	dbURL := os.Getenv("DB_URL")
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	// Create the apiconfig 
 	cfg := apiConfig{}
+	cfg.dbQueries = database.New(db)
 
+	// Create http servemux and register handlers
 	mux := http.NewServeMux()
-	
 	mux.Handle("/app/", cfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
-
 	mux.HandleFunc("GET /api/healthz", readyHandler)
-
 	mux.HandleFunc("GET /admin/metrics", cfg.metricsHandler)
-
 	mux.HandleFunc("POST /admin/reset", cfg.resetHandler)
-
 	mux.HandleFunc("POST /api/validate_chirp", validateChirpHandler)
 
 	s := http.Server{
@@ -34,6 +45,7 @@ func main() {
 
 type apiConfig struct {
 	fileserverHits atomic.Int32
+	dbQueries *database.Queries
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
