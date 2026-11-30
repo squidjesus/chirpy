@@ -50,26 +50,45 @@ func (cfg *apiConfig) createUserHandler(w http.ResponseWriter, r *http.Request) 
 }
 
 
-func (cfg *apiConfig) loginUserHandler(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 	type loginParams struct {
 		Password string `json:"password"`
 		Email string `json:"email"`
 	}
 	decoder := json.NewDecoder(r.Body)
-	user := loginParams{}
-	err := decoder.Decode(&user)
+	reqInput := loginParams{}
+	err := decoder.Decode(&reqInput)
 	if err != nil {
 		log.Printf("Error decoding parameters: %s" , err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	// Get User
+	user, err := cfg.dbQueries.GetUserByEmail(r.Context(), reqInput.Email)
+	if err != nil {
+		log.Printf("Error getting user %s", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 	// Check password hash
-	match, err := auth.CheckPasswordHash(user.Password)
+	match, err := auth.CheckPasswordHash(reqInput.Password, user.HashedPassword)
 	if err != nil {
 		log.Printf("Error decoding parameters: %s" , err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	
-
+	// Log attempt and return 401 if no match
+	if !match {
+		log.Printf("Failed login attempt for %s", user.Email)
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte("Incorrect email or password"))
+		return
+	}
+	// Reply with user info if logged in
+	respWithJson(w, http.StatusOK, User{
+		ID: user.ID,
+		CreatedAt: user.CreatedAt,
+		UpdatedAt: user.UpdatedAt,
+		Email: user.Email,
+	})
 }
