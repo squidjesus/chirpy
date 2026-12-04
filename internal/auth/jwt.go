@@ -14,8 +14,8 @@ func MakeJWT(UserID uuid.UUID, tokenSecret string, expiresIn time.Duration) (str
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(expiresIn)),
 		Subject: UserID.String(),
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodPS256, claims)
-	signedToken, err := token.SignedString(tokenSecret)
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signedToken, err := token.SignedString([]byte(tokenSecret))
 	if err != nil {
 		log.Printf("Error signing token %s", err)
 		return "", err
@@ -25,5 +25,23 @@ func MakeJWT(UserID uuid.UUID, tokenSecret string, expiresIn time.Duration) (str
 
 
 func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
-	return nil, nil	
+
+	parsed, err := jwt.ParseWithClaims(tokenString, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
+		return []byte(tokenSecret), nil
+	}) 
+	if err != nil {
+		log.Printf("ValidateJWT error: %s", err)
+		return uuid.UUID{}, err
+	}
+	subject, err := parsed.Claims.GetSubject()	
+	if err != nil {
+		log.Printf("ValidateJWT error: %s", err)
+		return uuid.UUID{}, err
+	}
+	userId, err := uuid.Parse(subject)
+	if err != nil {
+		log.Printf("ValidateJWT error: %s", err)
+		return uuid.UUID{}, err
+	}
+	return userId, nil
 }
