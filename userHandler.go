@@ -8,6 +8,7 @@ import (
 	"github.com/squidjesus/chirpy/internal/auth"
 )
 
+
 func (cfg *apiConfig) createUserHandler(w http.ResponseWriter, r *http.Request) {
 	type userParams struct {
 		Password string `json:"password"`
@@ -40,6 +41,7 @@ func (cfg *apiConfig) createUserHandler(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+
 	// Send the reply back
 	respWithJson(w, http.StatusCreated, User{
 		ID: newUser.ID,
@@ -51,6 +53,7 @@ func (cfg *apiConfig) createUserHandler(w http.ResponseWriter, r *http.Request) 
 
 
 func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
+	// Decode request
 	type loginParams struct {
 		Password string `json:"password"`
 		Email string `json:"email"`
@@ -63,6 +66,7 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+
 	// Get User
 	user, err := cfg.dbQueries.GetUserByEmail(r.Context(), reqInput.Email)
 	if err != nil {
@@ -70,6 +74,7 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+
 	// Check password hash
 	match, err := auth.CheckPasswordHash(reqInput.Password, user.HashedPassword)
 	if err != nil {
@@ -77,6 +82,7 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+
 	// Log attempt and return 401 if no match
 	if !match {
 		log.Printf("Failed login attempt for %s", user.Email)
