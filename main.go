@@ -17,7 +17,6 @@ func main() {
 	// Load the database
 	godotenv.Load()
 	dbURL := os.Getenv("DB_URL")
-	platform := os.Getenv("PLATFORM")
 	db, err := sql.Open("postgres", dbURL)
 	if err != nil {
 		fmt.Println(err)
@@ -26,7 +25,8 @@ func main() {
 	// Create the apiconfig 
 	cfg := apiConfig{}
 	cfg.dbQueries = database.New(db)
-	cfg.platform = platform
+	cfg.platform = os.Getenv("PLATFORM")
+	cfg.secret = os.Getenv("SECRET")
 
 	// Create http servemux and register handlers
 	mux := http.NewServeMux()
@@ -54,6 +54,7 @@ type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQueries *database.Queries
 	platform string
+	secret string
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {

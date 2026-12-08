@@ -4,6 +4,7 @@ import (
 	"testing"
 	"github.com/google/uuid"
 	"time"
+	"net/http"
 )
 
 func TestCheckMakeJWT(t *testing.T) {
@@ -34,3 +35,27 @@ func TestCheckMakeJWT(t *testing.T) {
 	}
 }
 
+func TestGetBearerToken(t *testing.T) {
+	tests := []struct {
+		name string
+		key string
+		value string
+		want string
+	}{
+		{"Valid Auth Header", "Authorization", "Bearer all_your_base", "all_your_base"},
+		{"No Auth Header", "Fleebs", "Bearer all_your_base", ""},
+	}
+	for _, tt := range tests {
+		req, err := http.NewRequest("GET", "https://api.com", nil)
+		if err != nil {
+			t.Errorf("Error creating req")
+		}
+		req.Header.Set(tt.key, tt.value)
+		t.Run(tt.name, func(t *testing.T) {
+			got, _ := GetBearerToken(req.Header)
+			if got != tt.want {
+				t.Errorf("Want: %s, Got %s", tt.want, got)
+			}
+		})
+	}
+}

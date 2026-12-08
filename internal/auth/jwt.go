@@ -1,10 +1,14 @@
 package auth
 
 import (
-	"github.com/golang-jwt/jwt/v5"
-	"time"
-	"github.com/google/uuid"
 	"log"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"net/http"
+	"strings"
+	"errors"
 )
 
 func MakeJWT(UserID uuid.UUID, tokenSecret string, expiresIn time.Duration) (string, error) {
@@ -44,4 +48,13 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 		return uuid.UUID{}, err
 	}
 	return userId, nil
+}
+
+
+func GetBearerToken(headers http.Header) (string, error) {
+	authToken := headers.Get("Authorization")
+	if authToken == "" {
+		return "", errors.New("Auth header not provided")
+	}
+	return strings.TrimSpace(strings.Fields(authToken)[1]), nil
 }

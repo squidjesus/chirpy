@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"github.com/google/uuid"
 	"github.com/squidjesus/chirpy/internal/database"
+	"github.com/squidjesus/chirpy/internal/auth"
 )
 
 
@@ -19,6 +20,21 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+	
+	// Get and Validate the users token
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Printf("Invalid or missing token in request: %s", err)
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	userID, err := auth.ValidateJWT(token, cfg.secret)
+	if err != nil {
+		log.Printf("Error validating token %s", err)
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
 	// Validate and post the Chirp
 	if len(params.Body) > 140 {
 		respWithError(w, http.StatusBadRequest, "Chirp is too long")
@@ -28,7 +44,7 @@ func (cfg *apiConfig) postChirpHandler(w http.ResponseWriter, r *http.Request) {
 	// Post chirp to db
 	chirpParams := database.CreateChirpParams{
 		Body: cleanText,
-		UserID: params.UserID,
+		UserID: userID,
 	}
 	chirp, err := cfg.dbQueries.CreateChirp(r.Context(), chirpParams)
 	if err != nil {

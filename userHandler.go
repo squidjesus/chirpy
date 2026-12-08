@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"time"
 	"log"
 	"encoding/json"
 	"github.com/squidjesus/chirpy/internal/database"
@@ -53,11 +54,14 @@ func (cfg *apiConfig) createUserHandler(w http.ResponseWriter, r *http.Request) 
 
 
 func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
+
 	// Decode request
 	type loginParams struct {
 		Password string `json:"password"`
 		Email string `json:"email"`
+		Expires int `json:"expires_in_seconds"`
 	}
+	// Decode the request Body
 	decoder := json.NewDecoder(r.Body)
 	reqInput := loginParams{}
 	err := decoder.Decode(&reqInput)
@@ -67,6 +71,10 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Set the Expiration
+	if reqInput.Expires == 0 || reqInput.Expires > 3600 {
+		reqInput.Expires = 3600
+	}
 	// Get User
 	user, err := cfg.dbQueries.GetUserByEmail(r.Context(), reqInput.Email)
 	if err != nil {
@@ -90,11 +98,15 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Incorrect email or password"))
 		return
 	}
+	// Generate a JWT if success
+	token, err := auth.MakeJWT(user.ID, cfg.secret, time.Duration(reqInput.Expires) * time.Second)
+
 	// Reply with user info if logged in
 	respWithJson(w, http.StatusOK, User{
 		ID: user.ID,
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 		Email: user.Email,
+		Token: token,
 	})
 }
