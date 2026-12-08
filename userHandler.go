@@ -59,8 +59,8 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 	type loginParams struct {
 		Password string `json:"password"`
 		Email string `json:"email"`
-		Expires int `json:"expires_in_seconds"`
 	}
+	
 	// Decode the request Body
 	decoder := json.NewDecoder(r.Body)
 	reqInput := loginParams{}
@@ -71,10 +71,7 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set the Expiration
-	if reqInput.Expires == 0 || reqInput.Expires > 3600 {
-		reqInput.Expires = 3600
-	}
+
 	// Get User
 	user, err := cfg.dbQueries.GetUserByEmail(r.Context(), reqInput.Email)
 	if err != nil {
@@ -99,7 +96,19 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Generate a JWT if success
-	token, err := auth.MakeJWT(user.ID, cfg.secret, time.Duration(reqInput.Expires) * time.Second)
+	token, err := auth.MakeJWT(user.ID, cfg.secret, time.Duration(3600) * time.Second)
+	if err != nil {
+		log.Printf("Error generating JWT: %s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	// Generate and store a refresh token
+	param := database.CreateRefreshTokenParams{
+		Token: auth.MakeRefreshToken(),
+		UserID: user.ID,
+	}
+	cfg.dbQueries.CreateRefreshToken(r.Context(), param)
 
 	// Reply with user info if logged in
 	respWithJson(w, http.StatusOK, User{
@@ -108,5 +117,6 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt: user.UpdatedAt,
 		Email: user.Email,
 		Token: token,
+		Refresh: param.Token,
 	})
 }
