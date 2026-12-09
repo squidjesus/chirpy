@@ -38,6 +38,8 @@ func main() {
 	mux.HandleFunc("POST /api/users", cfg.createUserHandler)
 	mux.HandleFunc("POST /api/login", cfg.userLoginHandler)
 	mux.HandleFunc("POST /api/chirps", cfg.postChirpHandler)
+	mux.HandleFunc("POST /api/refresh", cfg.refreshHandler)
+	mux.HandleFunc("POST /api/revoke", cfg.revokeRefHandler)
 	mux.HandleFunc("GET /api/chirps", cfg.getAllChirpHandler)
 	mux.HandleFunc("GET /api/chirps/{ChirpID}", cfg.getChirpHandler)
 

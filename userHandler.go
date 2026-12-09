@@ -108,7 +108,12 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		Token: auth.MakeRefreshToken(),
 		UserID: user.ID,
 	}
-	cfg.dbQueries.CreateRefreshToken(r.Context(), param)
+	newRefToken, err := cfg.dbQueries.CreateRefreshToken(r.Context(), param)
+	if err != nil {
+		log.Printf("Error creating token in db: %s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 
 	// Reply with user info if logged in
 	respWithJson(w, http.StatusOK, User{
@@ -117,6 +122,58 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt: user.UpdatedAt,
 		Email: user.Email,
 		Token: token,
-		Refresh: param.Token,
+		Refresh:newRefToken.Token,
 	})
+}
+
+func (cfg *apiConfig) refreshHandler(w http.ResponseWriter, r *http.Request) {
+	type tokenResp struct {
+		Token string `json:"token"`
+	}
+
+	// Parse the token from the request header
+	reqToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Printf("Error getting Auth header: %s", err)
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	// Get the token from the database
+	dbToken, err := cfg.dbQueries.GetRefreshToken(r.Context(), reqToken)
+	if err != nil || dbToken.RevokedAt.Valid {
+		log.Printf("Requested token is revoked")
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	
+	// Get user by token, generate and new accesstoken
+	user, _ := cfg.dbQueries.GetUserFromRefreshToken(r.Context(), dbToken.Token)
+	newToken, err := auth.MakeJWT(user.ID, cfg.secret, time.Duration(3600) * time.Second)
+	if err != nil {
+		log.Printf("%s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	
+	// Respond with the new access token for the user
+	respWithJson(w, http.StatusOK, tokenResp{
+		Token: newToken,
+	})
+}
+
+
+func (cfg *apiConfig) revokeRefHandler(w http.ResponseWriter, r *http.Request) {
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Printf("%s", err)
+		w.WriteHeader(http.StatusBadRequest)
+	}
+	cfg.dbQueries.RevokeRefreshToken(r.Context(), token)
+	if err != nil {
+		log.Printf("%s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+	}
+	w.WriteHeader(http.StatusNoContent)
+
 }
