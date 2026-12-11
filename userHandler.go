@@ -95,6 +95,7 @@ func (cfg *apiConfig) userLoginHandler(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("Incorrect email or password"))
 		return
 	}
+	
 	// Generate a JWT if success
 	token, err := auth.MakeJWT(user.ID, cfg.secret, time.Duration(3600) * time.Second)
 	if err != nil {
@@ -176,4 +177,60 @@ func (cfg *apiConfig) revokeRefHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 
+}
+
+
+func (cfg *apiConfig) updateUserHandler(w http.ResponseWriter, r *http.Request) {
+	// Get access token from the header
+	accessToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Printf("%s", err)
+		w.WriteHeader(http.StatusUnauthorized)
+	}
+	// Validate token, return the user ID
+	userID, err := auth.ValidateJWT(accessToken, cfg.secret)
+	if err != nil {
+		log.Printf("Error validating token %s", err)
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	// Decode the request body into a userUpdate struct
+	type userUpdate struct {
+		Password string `json:"password"`
+		Email string `json:"email"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	update := userUpdate{}
+	err = decoder.Decode(&update)
+	if err != nil {
+		log.Printf("Error decoding parameters: %s" , err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	// Hash the new password
+	hashedPword, err := auth.HashPassword(update.Password)
+	if err != nil {
+		log.Printf("Error getting pword hash %s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	// Update the Email and Password and return the User
+	updateParam := database.UpdateUserEmailPasswordParams{
+		HashedPassword: hashedPword,
+		Email: update.Email,
+		ID: userID,
+	}
+	user, err := cfg.dbQueries.UpdateUserEmailPassword(r.Context(), updateParam)
+	if err != nil {
+		log.Printf("Error updating user properties: %s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	// Return User as json in the response
+	respWithJson(w, http.StatusOK, User{
+		ID: user.ID,
+		CreatedAt: user.CreatedAt,
+		UpdatedAt: user.UpdatedAt,
+		Email: user.Email,
+	})
 }

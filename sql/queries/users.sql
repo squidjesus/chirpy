@@ -20,3 +20,15 @@ FROM
     users
 WHERE
     email = $1;
+
+
+-- name: UpdateUserEmailPassword :one
+UPDATE
+    users
+SET
+    updated_at = NOW(),
+    hashed_password = $1,
+    email = $2
+WHERE
+    id = $3
+RETURNING *;
